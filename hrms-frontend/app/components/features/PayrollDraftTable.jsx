@@ -20,6 +20,11 @@ export default function PayrollDraftTable({
   month, // "2026-10" (needed by the Recalc button)
   onApplyCalc, // async (row, { gross, deductions, net }) => { ok, error }
   onHistory, // (row) => void
+  selectable, // T-23: show the tick boxes
+  selectedIds, // Set of ticked row ids
+  onToggle, // (id) => void
+  onToggleAll, // (ticked: boolean) => void   (all rows of the current filter)
+  marks, // { [rowId]: "APPROVED" | "REJECTED" }
 }) {
   const [page, setPage] = useState(1);
   const [editingId, setEditingId] = useState(null);
@@ -32,6 +37,8 @@ export default function PayrollDraftTable({
     setEditingId(null);
   }, [resetKey]);
 
+  const colCount = selectable ? 10 : 9;
+  const allTicked = rows.length > 0 && rows.every((r) => selectedIds?.has(r.id));
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const visible = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -105,6 +112,16 @@ export default function PayrollDraftTable({
         <table className="min-w-full text-left text-sm">
           <thead className="bg-[#0f1a2e] text-xs uppercase text-slate-400">
             <tr>
+              {selectable && (
+                <th className="w-10 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all rows"
+                    checked={allTicked}
+                    onChange={(e) => onToggleAll(e.target.checked)}
+                  />
+                </th>
+              )}
               <th className="px-4 py-3">Employee ID</th>
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Department</th>
@@ -120,7 +137,7 @@ export default function PayrollDraftTable({
           <tbody className="divide-y divide-gray-100">
             {loading && (
               <tr>
-                <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={colCount} className="px-4 py-10 text-center text-slate-400">
                   Loading payroll draft...
                 </td>
               </tr>
@@ -128,7 +145,7 @@ export default function PayrollDraftTable({
 
             {!loading && rows.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-14 text-center">
+                <td colSpan={colCount} className="px-4 py-14 text-center">
                   <p className="text-4xl">🧾</p>
                   <p className="mt-2 font-semibold text-slate-300">No Employees Found</p>
                   <p className="text-sm text-slate-400">
@@ -144,7 +161,17 @@ export default function PayrollDraftTable({
                 const net = previewNet();
 
                 return [
-                  <tr key={r.id} className={editing ? "bg-sky-500/10" : "hover:bg-white/5"}>
+                  <tr key={r.id} className={editing ? "bg-sky-500/10" : selectedIds?.has(r.id) ? "bg-sky-500/5" : "hover:bg-white/5"}>
+                    {selectable && (
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${r.name}`}
+                          checked={selectedIds?.has(r.id) || false}
+                          onChange={() => onToggle(r.id)}
+                        />
+                      </td>
+                    )}
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-300">
                       {r.code || r.employeeId || r.id}
                     </td>
@@ -176,8 +203,18 @@ export default function PayrollDraftTable({
 
                     <td className="px-4 py-3">
                       {r.adjusted && (
-                        <span className="rounded-full bg-orange-500/15 px-3 py-1 text-xs font-semibold text-orange-300">
+                        <span className="mr-1 rounded-full bg-orange-500/15 px-3 py-1 text-xs font-semibold text-orange-300">
                           Adjusted
+                        </span>
+                      )}
+                      {marks?.[r.id] === "APPROVED" && (
+                        <span className="rounded-full bg-green-500/15 px-3 py-1 text-xs font-semibold text-green-300">
+                          Approved
+                        </span>
+                      )}
+                      {marks?.[r.id] === "REJECTED" && (
+                        <span className="rounded-full bg-red-500/15 px-3 py-1 text-xs font-semibold text-red-300">
+                          Rejected
                         </span>
                       )}
                     </td>
@@ -214,7 +251,7 @@ export default function PayrollDraftTable({
 
                   editing && (
                     <tr key={`${r.id}-edit`} className="bg-sky-500/10">
-                      <td colSpan={9} className="px-4 pb-4">
+                      <td colSpan={colCount} className="px-4 pb-4">
                         {SEND_REASON && (
                           <>
                             <label className="mb-1 block text-xs font-medium text-slate-300">
