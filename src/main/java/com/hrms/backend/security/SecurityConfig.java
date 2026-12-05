@@ -1,7 +1,9 @@
 package com.hrms.backend.security;
 
 import java.util.Arrays;
+import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -25,6 +27,9 @@ import com.hrms.backend.repository.UserRepository;
 public class SecurityConfig {
 
     private final JwtRequestFilter jwtRequestFilter;
+
+    @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
+    private String allowedOrigins;
 
     public SecurityConfig(JwtRequestFilter jwtRequestFilter) {
         this.jwtRequestFilter = jwtRequestFilter;
@@ -55,12 +60,18 @@ public class SecurityConfig {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
-            .headers(headers -> headers.frameOptions(frame -> frame.disable()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/auth/**", "/api/v1/health", "/error", "/api/v1/s3/**").permitAll()
+
+                // Task V-49: Public access for Swagger/OpenAPI documentation
+                .requestMatchers(
+                        "/swagger-ui.html",
+                        "/swagger-ui/**",
+                        "/v3/api-docs/**"
+                ).permitAll()
+
+                .requestMatchers("/health", "/api/v1/health", "/api/v1/auth/**", "/error", "/api/v1/s3/**").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
-                .requestMatchers("/h2-console/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/organizations").permitAll()
 
                 // Task N-6: Public access for recruitment endpoints
@@ -68,8 +79,18 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/recruitment/candidates").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/attendance/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/attendance/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/employees/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/employees").permitAll()
+
+                // Task N-38: Employee Core RBAC (HR/Super Admin edit; Employees view own via /me or /{id})
+                .requestMatchers(HttpMethod.POST, "/api/v1/employees", "/api/v1/employees/*/assign-shift")
+                    .hasAnyRole("HR_ADMIN", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/employees/me/profile")
+                    .authenticated()
+                .requestMatchers(HttpMethod.PUT, "/api/v1/employees/**")
+                    .hasAnyRole("HR_ADMIN", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/employees")
+                    .hasAnyRole("HR_ADMIN", "FINANCE_ADMIN", "MANAGER", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/employees/**")
+                    .authenticated()
 
                 // Payroll & Payslip RBAC (FINANCE_ADMIN, HR_ADMIN, SUPER_ADMIN)
                 .requestMatchers(HttpMethod.PUT, "/api/v1/payroll/batches/*/approve", "/api/v1/payroll/batches/*/lock")
@@ -100,10 +121,16 @@ public class SecurityConfig {
 
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000", "http://localhost:5173"));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
+        configuration.setAllowedOrigins(origins);
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Request-Id"));
+        configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

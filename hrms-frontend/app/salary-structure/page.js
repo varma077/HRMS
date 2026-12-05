@@ -1,6 +1,9 @@
 "use client";
 
 // S-12  Salary Structure configuration (HR / Finance Admin)
+// S-21  A component can also be a FORMULA built with the Formula Builder (Basic * 0.40 + 500 ...)
+// S-22  Live "Estimated Net Pay": PF, ESI and Professional Tax are estimated from the statutory configuration
+//       with a local JavaScript copy of the backend rules, while HR types
 //   - add as many components as needed (Basic, HRA, PF ...)
 //   - each component is a FIXED amount or a PERCENTAGE of Basic Salary
 //   - the screen calculates every amount, then saves:
@@ -10,7 +13,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import MainLayout from "../components/MainLayout";
-import { Plus, Trash2, Save, AlertCircle, Check } from "lucide-react";
+import { Plus, Trash2, Save, AlertCircle, Check, FunctionSquare } from "lucide-react";
+import FormulaBuilder from "../components/FormulaBuilder";
+import { evaluateFormula, variableName } from "@/services/formulaLocal";
+import { saveFormulaComponent } from "@/services/formulaService";
+import { DEFAULT_STATUTORY, getStatutoryConfig, getPtSlabs } from "@/services/payrollExtraService";
 import {
   PAYROLL_ROLES,
   formatMoney,
@@ -26,8 +33,9 @@ const newRow = (patch = {}) => ({
   key: ++rowCounter,
   name: "",
   type: "EARNING",
-  calc: "FIXED", // FIXED | PERCENT (of Basic Salary)
+  calc: "FIXED", // FIXED | PERCENT (of Basic Salary) | FORMULA
   value: "",
+  formula: "", // used when calc = FORMULA
   ...patch,
 });
 
@@ -43,6 +51,11 @@ export default function SalaryStructurePage() {
   const [errors, setErrors] = useState([]);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
+  const [builderKey, setBuilderKey] = useState(null); // row whose formula is being built (S-21)
+  const [statutory, setStatutory] = useState(DEFAULT_STATUTORY); // S-22
+  const [ptSlabs, setPtSlabs] = useState([]);
+  const [ptState, setPtState] = useState("");
+  const [includeStatutory, setIncludeStatutory] = useState(true);
 
   useEffect(() => {
     try {
@@ -54,22 +67,74 @@ export default function SalaryStructurePage() {
     }
   }, [router]);
 
+  // S-22: statutory rules for the estimate (fall back to the standard values when the API is not available)
+  useEffect(() => {
+    if (!allowed) return;
+    getStatutoryConfig().then(setStatutory).catch(() => {});
+    getPtSlabs().then(setPtSlabs).catch(() => {});
+  }, [allowed]);
+
   const basic = Number(rows[0]?.value) || 0;
 
-  // amount of every row, worked out from the formula
-  const amountOf = (r) => {
-    const v = Number(r.value) || 0;
-    return r.calc === "PERCENT" ? Math.round(((basic * v) / 100) * 100) / 100 : v;
-  };
+  // amount of every row, worked out in order (a formula can use Basic and the rows above it)
+  const { amounts, varList, formulaErrors } = useMemo(() => {
+    const vars = {};
+    const list = [];
+    const errs = {};
+    const out = rows.map((r, i) => {
+      const v = Number(r.value) || 0;
+      let amount;
+      if (r.calc === "PERCENT") amount = Math.round(((basic * v) / 100) * 100) / 100;
+      else if (r.calc === "FORMULA") {
+        const res = evaluateFormula(r.formula, vars);
+        if (res.ok) amount = res.value;
+        else {
+          amount = 0;
+          errs[r.key] = r.formula ? res.error : "No formula yet - click 'Build formula'.";
+        }
+      } else amount = v;
+      const name = variableName(r.name, i === 0);
+      if (name && !(name in vars)) {
+        vars[name] = amount;
+        list.push({ name, value: amount });
+      }
+      return amount;
+    });
+    return { amounts: out, varList: list, formulaErrors: errs };
+  }, [rows, basic]);
 
   const totals = useMemo(() => {
     const sum = (type) =>
-      rows.filter((r) => r.type === type).reduce((t, r) => t + amountOf(r), 0);
+      rows.reduce((t, r, i) => (r.type === type ? t + amounts[i] : t), 0);
     const earnings = sum("EARNING");
     const deductions = sum("DEDUCTION");
     return { earnings, deductions, net: earnings - deductions };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows]);
+  }, [rows, amounts]);
+
+  // S-22 Estimated Net Pay
+  const estimate = useMemo(() => {
+    const gross = totals.earnings;
+    const pf = includeStatutory ? Math.round(((basic * statutory.pfPercent) / 100) * 100) / 100 : 0;
+    const esi =
+      includeStatutory && gross > 0 && gross < statutory.esiGrossThreshold
+        ? Math.round(((gross * statutory.esiPercent) / 100) * 100) / 100
+        : 0;
+    const today = new Date().toISOString().slice(0, 10);
+    const slab = ptSlabs.find(
+      (p) =>
+        ptState &&
+        p.state === ptState &&
+        gross >= p.minSalary &&
+        (p.maxSalary === null || gross <= p.maxSalary) &&
+        (!p.effectiveFrom || p.effectiveFrom <= today) &&
+        (!p.effectiveTo || p.effectiveTo >= today)
+    );
+    const pt = includeStatutory && slab ? slab.monthlyTax : 0;
+    const net = gross - totals.deductions - pf - esi - pt;
+    return { gross, pf, esi, pt, other: totals.deductions, net };
+  }, [totals, basic, statutory, ptSlabs, ptState, includeStatutory]);
+
+  const ptStates = useMemo(() => [...new Set(ptSlabs.map((p) => p.state))].sort(), [ptSlabs]);
 
   const update = (key, patch) => {
     setToast("");
@@ -91,9 +156,11 @@ export default function SalaryStructurePage() {
       names.add(r.name.trim().toLowerCase());
 
       const v = Number(r.value);
-      if (r.value === "" || Number.isNaN(v) || v < 0) list.push(`${label}: enter a valid value.`);
+      if (r.calc === "FORMULA") {
+        if (formulaErrors[r.key]) list.push(`${label}: ${formulaErrors[r.key]}`);
+      } else if (r.value === "" || Number.isNaN(v) || v < 0) list.push(`${label}: enter a valid value.`);
       else if (r.calc === "PERCENT" && v > 100) list.push(`${label}: a percentage cannot be more than 100.`);
-      if (i === 0 && r.calc === "PERCENT") list.push("The first row (Basic Salary) must be a fixed amount.");
+      if (i === 0 && r.calc !== "FIXED") list.push("The first row (Basic Salary) must be a fixed amount.");
       if (i === 0 && r.type !== "EARNING") list.push("The first row (Basic Salary) must be an earning.");
     });
     if (totals.earnings <= 0) list.push("Total earnings must be more than 0.");
@@ -110,14 +177,18 @@ export default function SalaryStructurePage() {
     setSaving(true);
     try {
       // 1) every component definition
-      for (const r of rows) {
+      for (const [i, r] of rows.entries()) {
         try {
-          await createComponent({
-            name: r.name.trim(),
-            type: r.type,
-            calculationType: r.calc === "PERCENT" ? "PERCENTAGE" : "FIXED",
-            defaultValue: Number(r.value),
-          });
+          if (r.calc === "FORMULA") {
+            await saveFormulaComponent({ name: r.name.trim(), type: r.type, formula: r.formula, amount: amounts[i] });
+          } else {
+            await createComponent({
+              name: r.name.trim(),
+              type: r.type,
+              calculationType: r.calc === "PERCENT" ? "PERCENTAGE" : "FIXED",
+              defaultValue: Number(r.value),
+            });
+          }
         } catch (err) {
           // a component that already exists is fine, the structure can still use it
           if (!/exist|duplicate|already/i.test(err.message || "")) throw err;
@@ -126,9 +197,9 @@ export default function SalaryStructurePage() {
 
       // 2) the salary structure of the designation  { "Basic Salary": 18000, ... }
       const components = {};
-      rows.forEach((r) => {
-        components[r.name.trim()] = amountOf(r);
-      });
+rows.forEach((r, i) => {
+          if (r.type === "EARNING") components[r.name.trim()] = amounts[i];
+        });
       await createSalaryStructure({
         designation: designation.trim(),
         totalEarnings: totals.earnings,
@@ -233,25 +304,41 @@ export default function SalaryStructurePage() {
                 >
                   <option value="FIXED" className="bg-slate-900">Fixed amount</option>
                   <option value="PERCENT" className="bg-slate-900">% of Basic</option>
+                  <option value="FORMULA" className="bg-slate-900">Formula</option>
                 </select>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={r.value}
-                  onChange={(e) => update(r.key, { value: e.target.value })}
-                  placeholder={r.calc === "PERCENT" ? "e.g. 40" : "e.g. 18000"}
-                  aria-label="Value"
-                  disabled={saving}
-                  className={inputClass}
-                />
+                {r.calc === "FORMULA" ? (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setBuilderKey(r.key)}
+                      disabled={saving}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2.5 text-sm text-sky-200 hover:bg-sky-500/20 disabled:opacity-50"
+                    >
+                      <FunctionSquare size={15} /> {r.formula ? "Edit formula" : "Build formula"}
+                    </button>
+                    {r.formula && <p className="mt-1 break-words text-xs text-slate-400">{r.formula}</p>}
+                    {formulaErrors[r.key] && r.formula && <p className="mt-1 text-xs text-red-300">{formulaErrors[r.key]}</p>}
+                  </div>
+                ) : (
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={r.value}
+                    onChange={(e) => update(r.key, { value: e.target.value })}
+                    placeholder={r.calc === "PERCENT" ? "e.g. 40" : "e.g. 18000"}
+                    aria-label="Value"
+                    disabled={saving}
+                    className={inputClass}
+                  />
+                )}
                 <p
                   className={`text-sm font-medium md:text-right ${
                     r.type === "DEDUCTION" ? "text-red-300" : "text-green-300"
                   }`}
                 >
                   {r.type === "DEDUCTION" ? "- " : ""}
-                  {formatMoney(amountOf(r))}
+                  {formatMoney(amounts[i])}
                 </p>
                 <button
                   type="button"
@@ -298,6 +385,41 @@ export default function SalaryStructurePage() {
             </p>
           </div>
 
+          {/* S-22: live Estimated Net Pay */}
+          <div className="mt-5 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-sm">
+            <p className="mb-2 flex items-center justify-between text-xs font-medium uppercase tracking-wide text-sky-300">
+              Estimated net pay (live)
+            </p>
+            <label className="mb-2 flex items-center gap-2 text-xs text-slate-300">
+              <input type="checkbox" checked={includeStatutory} onChange={(e) => setIncludeStatutory(e.target.checked)} />
+              Include PF, ESI and Professional Tax
+            </label>
+            {ptStates.length > 0 && (
+              <select
+                value={ptState}
+                onChange={(e) => setPtState(e.target.value)}
+                aria-label="State for Professional Tax"
+                className="mb-2 w-full rounded-lg border border-white/10 bg-slate-900/60 px-2 py-1.5 text-xs text-white outline-none"
+              >
+                <option value="" className="bg-slate-900">State (for Professional Tax)</option>
+                {ptStates.map((n) => (
+                  <option key={n} value={n} className="bg-slate-900">{n}</option>
+                ))}
+              </select>
+            )}
+            <div className="space-y-1 text-slate-300">
+              <p className="flex justify-between"><span>Gross</span><span>{formatMoney(estimate.gross)}</span></p>
+              <p className="flex justify-between"><span>PF ({statutory.pfPercent}% of Basic)</span><span className="text-red-300">- {formatMoney(estimate.pf)}</span></p>
+              <p className="flex justify-between"><span>ESI</span><span className="text-red-300">- {formatMoney(estimate.esi)}</span></p>
+              <p className="flex justify-between"><span>Professional Tax</span><span className="text-red-300">- {formatMoney(estimate.pt)}</span></p>
+              <p className="flex justify-between"><span>Other deductions</span><span className="text-red-300">- {formatMoney(estimate.other)}</span></p>
+              <p className="flex justify-between border-t border-white/10 pt-2 font-semibold text-slate-100">
+                <span>Estimated net</span><span className="text-sky-200">{formatMoney(estimate.net)}</span>
+              </p>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">An estimate only. The real amount is calculated by the payroll run (LOP and arrears are not included).</p>
+          </div>
+
           <button
             type="submit"
             disabled={saving}
@@ -308,6 +430,18 @@ export default function SalaryStructurePage() {
           </button>
         </div>
       </form>
+
+      <FormulaBuilder
+        open={builderKey !== null}
+        title={rows.find((r) => r.key === builderKey)?.name}
+        variables={varList.filter((v) => v.name !== variableName(rows.find((r) => r.key === builderKey)?.name || ""))}
+        initial={rows.find((r) => r.key === builderKey)?.formula || ""}
+        onSave={(f) => {
+          update(builderKey, { formula: f });
+          setBuilderKey(null);
+        }}
+        onClose={() => setBuilderKey(null)}
+      />
 
       {toast && (
         <div className="fixed bottom-6 right-6 z-[90] flex items-center gap-3 rounded-xl border border-green-500/30 bg-[#0f1a2e] px-4 py-3 text-sm text-green-300 shadow-xl">

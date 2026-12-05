@@ -33,11 +33,7 @@
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-		    <groupId>org.springframework.boot</groupId>
-		    <artifactId>spring-boot-h2console</artifactId>
+			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -72,10 +68,6 @@
 			<version>0.11.5</version>
 			<scope>runtime</scope>
 		</dependency>
-		<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-data-redis</artifactId>
-</dependency>
 
 		<dependency>
 			<groupId>org.postgresql</groupId>
@@ -139,7 +131,19 @@
 		    <artifactId>poi-ooxml</artifactId>
 		    <version>5.4.1</version>
 		</dependency>
-	</dependencies>
+		<!-- Sentry Error Reporting (Core SDK - enabled only when SENTRY_DSN is set) -->
+		<dependency>
+		<groupId>io.sentry</groupId>
+		<artifactId>sentry</artifactId>
+		<version>7.16.0</version>
+		</dependency>
+		<!-- Swagger / OpenAPI Documentation -->
+		<dependency>
+		    <groupId>org.springdoc</groupId>
+		    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+		    <version>3.1.1</version>
+		</dependency>
+</dependencies>
 
 	<build>
 		<plugins>

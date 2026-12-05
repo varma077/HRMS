@@ -43,7 +43,7 @@ public class PayrollWorkflowController {
         this.salaryStructureRepository = salaryStructureRepository;
     }
 
-    // ==================== Task N-18: Payroll Batch APIs ====================
+    // ==================== Task N-18 / N-31: Payroll Batch APIs ====================
 
     @GetMapping("/batches")
     public ResponseEntity<?> listBatches() {
@@ -53,6 +53,11 @@ public class PayrollWorkflowController {
     @GetMapping("/batches/{month}")
     public ResponseEntity<?> getBatchByMonth(@PathVariable String month) {
         return ResponseEntity.ok(payrollBatchService.getBatchByMonth(month));
+    }
+
+    @GetMapping("/batches/{month}/versions")
+    public ResponseEntity<?> getBatchVersions(@PathVariable String month) {
+        return ResponseEntity.ok(payrollBatchService.getBatchVersions(month));
     }
 
     @PostMapping("/batches")

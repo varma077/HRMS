@@ -1,0 +1,9 @@
+.git
+.github
+target/
+hrms-frontend/
+uploads/
+*.log
+.env
+.env.*
+src/main/resources/application-local.properties

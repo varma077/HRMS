@@ -1,3 +1,4 @@
+
 package com.hrms.backend.config;
 
 import java.nio.file.Paths;
@@ -18,10 +19,13 @@ public class S3Config implements WebMvcConfigurer {
     @Value("${app.storage.local-dir:./uploads}")
     private String localUploadDir;
 
+    @Value("${aws.region:ap-south-1}")
+    private String awsRegion;
+
     @Bean
     S3Presigner s3Presigner() {
         return S3Presigner.builder()
-                .region(Region.AP_SOUTH_1)
+                .region(Region.of(awsRegion))
                 .credentialsProvider(DefaultCredentialsProvider.create())
                 .build();
     }

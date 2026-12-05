@@ -43,16 +43,16 @@ export const normalizeReconcile = (d) => {
     : data.discrepancies ?? data.employeeDiscrepancies ?? data.employees ?? data.items ?? data.rows ?? data.details ?? [];
   const rows = (Array.isArray(listRaw) ? listRaw : []).map(normalizeRow);
   const sum = (f) => rows.reduce((t, r) => t + r[f], 0);
-  const totalPayroll = pick(data, ["totalPayrollGross", "payrollGrossTotal", "totalPayroll", "payrollGross"]);
+  const totalPayroll = pick(data, ["payrollTotalGross", "totalPayrollGross", "payrollGrossTotal", "totalPayroll", "payrollGross"]);
   const totalOther = pick(data, [
-    "totalAttendanceGross", "attendanceGrossTotal", "totalStructureGross", "structureGrossTotal",
+    "attendanceExpectedGross", "totalAttendanceGross", "attendanceGrossTotal", "totalStructureGross", "structureGrossTotal",
     "totalAttendance", "attendanceGross", "structureGross",
   ]);
   return {
     month: data.month || data.payrollMonth || "",
     totalPayroll: totalPayroll === undefined ? sum("payroll") : num(totalPayroll),
     totalAttendance: totalOther === undefined ? sum("attendance") : num(totalOther),
-    status: String(data.status || "").toUpperCase(),
+    status: data.balanced === true ? "BALANCED" : data.balanced === false ? "UNBALANCED" : String(data.status || "").toUpperCase(),
     rows,
     recognised: rows.length > 0 || totalPayroll !== undefined || totalOther !== undefined,
     raw: d,

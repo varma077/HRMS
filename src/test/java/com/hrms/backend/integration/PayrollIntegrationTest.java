@@ -1,4 +1,3 @@
-
 package com.hrms.backend.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,6 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +60,9 @@ class PayrollIntegrationTest {
     @Autowired
     private PayrollBatchRepository payrollBatchRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @Test
     void testPayrollProcessingWithFiveEmployees() throws Exception {
 
@@ -79,7 +84,7 @@ class PayrollIntegrationTest {
         structure.setComponents(components);
         salaryStructureRepository.save(structure);
 
-        // 3. Create five active dummy employees
+        // 3. Create five active dummy employees with valid bank and PAN details
         for (int i = 1; i <= 5; i++) {
 
             Employee employee = new Employee();
@@ -91,8 +96,8 @@ class PayrollIntegrationTest {
             employee.setState("Telangana");
 
             // Mandatory payroll details for test employees
-            employee.setBankAccountNumber("123456789012");
-            employee.setPanNumber("ABCDE1234F");
+            employee.setBankAccountNumber("1234567890" + i);
+            employee.setPanNumber("ABCDE123" + i + "F");
 
             employee.setOrganization(organization);
 
@@ -104,13 +109,17 @@ class PayrollIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalEmployeesProcessed").value(5));
 
+        // Clear L1 cache so JPA loads JDBC batch-inserted payroll_items from H2
+        entityManager.flush();
+        entityManager.clear();
+
         // 5. Verify five payroll records were created
         List<Payroll> payrolls =
                 payrollRepository.findByPayrollMonth("2026-11");
 
         assertEquals(5, payrolls.size());
 
-     // 6. Verify payroll records were created
+        // 6. Verify payroll records were created for the correct month
         for (Payroll payroll : payrolls) {
             assertEquals("2026-11", payroll.getPayrollMonth());
         }

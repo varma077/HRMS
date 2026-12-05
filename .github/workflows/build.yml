@@ -1,36 +1,42 @@
-name: Hrms Build 
+name: Hrms Build
 
 on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 jobs:
   build:
-   runs-on: ubuntu-latest
+    runs-on: ubuntu-latest
 
-   steps:
+    steps:
       - name: Checkout Code
         uses: actions/checkout@v4
-        
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
-          
-      - name: Build Backend
-        run: | 
+
+      - name: Run Backend Tests
+        run: |
           chmod +x mvnw
-          ./mvnw clean package -DskipTests
+          ./mvnw test
+
+      - name: Package Backend
+        run: ./mvnw package -DskipTests
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-           node-version: '20'
-           cache: npm
-           cache-dependency-path: hrms-frontend/package-lock.json
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: hrms-frontend/package-lock.json
 
       - name: Install Frontend Dependencies
         working-directory: hrms-frontend
