@@ -131,12 +131,18 @@
 		    <artifactId>poi-ooxml</artifactId>
 		    <version>5.4.1</version>
 		</dependency>
-	<!-- Sentry Error Reporting (Core SDK - enabled only when SENTRY_DSN is set) -->
-<dependency>
-<groupId>io.sentry</groupId>
-<artifactId>sentry</artifactId>
-<version>7.16.0</version>
-</dependency>
+		<!-- Sentry Error Reporting (Core SDK - enabled only when SENTRY_DSN is set) -->
+		<dependency>
+		<groupId>io.sentry</groupId>
+		<artifactId>sentry</artifactId>
+		<version>7.16.0</version>
+		</dependency>
+		<!-- Swagger / OpenAPI Documentation -->
+		<dependency>
+		    <groupId>org.springdoc</groupId>
+		    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+		    <version>3.1.1</version>
+		</dependency>
 </dependencies>
 
 	<build>

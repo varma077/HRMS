@@ -1,4 +1,3 @@
-
 package com.hrms.backend.controller;
 
 import com.hrms.backend.entity.AuditLog;
@@ -9,6 +8,11 @@ import com.hrms.backend.service.ShiftService;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import jakarta.validation.Valid;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/employees")
 @CrossOrigin(originPatterns = "*")
+@Tag(name = "Employees", description = "Employee management APIs")
 public class EmployeeController {
 
     private final EmployeeService employeeService;
@@ -40,13 +45,22 @@ public class EmployeeController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('HR_ADMIN', 'SUPER_ADMIN')")
-    public ResponseEntity<Employee> createEmployee(@RequestBody Employee employee) {
+    @Operation(
+            summary = "Create employee",
+            description = "Creates a new employee"
+    )
+    public ResponseEntity<Employee> createEmployee(
+            @Valid @RequestBody Employee employee) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(employeeService.saveEmployee(employee));
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('HR_ADMIN', 'FINANCE_ADMIN', 'MANAGER', 'SUPER_ADMIN')")
+    @Operation(
+            summary = "Get all employees",
+            description = "Retrieves employees with optional department, status, and search filters"
+    )
     public List<Employee> getAllEmployees(
             @RequestParam(required = false) String department,
             @RequestParam(required = false) String status,
@@ -56,6 +70,10 @@ public class EmployeeController {
 
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")
+    @Operation(
+            summary = "Get own profile",
+            description = "Retrieves the authenticated employee's profile"
+    )
     public ResponseEntity<Employee> getOwnProfile(Authentication authentication) {
         return employeeService.getEmployeeByEmail(authentication.getName())
                 .map(ResponseEntity::ok)
@@ -64,6 +82,10 @@ public class EmployeeController {
 
     @PutMapping("/me/profile")
     @PreAuthorize("isAuthenticated()")
+    @Operation(
+            summary = "Update own profile",
+            description = "Updates the authenticated employee's profile"
+    )
     public ResponseEntity<?> updateOwnProfile(
             @RequestBody Employee updates,
             Authentication authentication) {
@@ -78,6 +100,10 @@ public class EmployeeController {
 
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
+    @Operation(
+            summary = "Get employee by ID",
+            description = "Retrieves an employee by their ID"
+    )
     public ResponseEntity<?> getEmployee(
             @PathVariable Long id,
             Authentication authentication) {
@@ -105,9 +131,13 @@ public class EmployeeController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('HR_ADMIN', 'SUPER_ADMIN')")
+    @Operation(
+            summary = "Update employee",
+            description = "Updates an employee by their ID"
+    )
     public ResponseEntity<?> updateEmployee(
             @PathVariable Long id,
-            @RequestBody Employee request) {
+            @Valid @RequestBody Employee request) {
         try {
             return ResponseEntity.ok(employeeService.updateEmployee(id, request));
         } catch (IllegalArgumentException e) {
@@ -117,12 +147,20 @@ public class EmployeeController {
 
     @GetMapping("/{id}/audit-logs")
     @PreAuthorize("hasAnyRole('HR_ADMIN', 'SUPER_ADMIN')")
+    @Operation(
+            summary = "Get employee audit logs",
+            description = "Retrieves audit logs for an employee"
+    )
     public ResponseEntity<List<AuditLog>> getEmployeeAuditLogs(@PathVariable Long id) {
         return ResponseEntity.ok(employeeService.getEmployeeAuditLogs(id));
     }
 
     @PostMapping("/{id}/assign-shift")
     @PreAuthorize("hasAnyRole('HR_ADMIN', 'SUPER_ADMIN')")
+    @Operation(
+            summary = "Assign shift to employee",
+            description = "Assigns a shift to an employee"
+    )
     public ResponseEntity<?> assignShift(
             @PathVariable Long id,
             @RequestBody Map<String, Long> payload) {

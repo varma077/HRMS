@@ -62,6 +62,14 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+
+                // Task V-49: Public access for Swagger/OpenAPI documentation
+                .requestMatchers(
+                        "/swagger-ui.html",
+                        "/swagger-ui/**",
+                        "/v3/api-docs/**"
+                ).permitAll()
+
                 .requestMatchers("/health", "/api/v1/health", "/api/v1/auth/**", "/error", "/api/v1/s3/**").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/organizations").permitAll()
@@ -71,7 +79,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/recruitment/candidates").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/attendance/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/attendance/**").permitAll()
-             // Task N-38: Employee Core RBAC (HR/Super Admin edit; Employees view own via /me or /{id})
+
+                // Task N-38: Employee Core RBAC (HR/Super Admin edit; Employees view own via /me or /{id})
                 .requestMatchers(HttpMethod.POST, "/api/v1/employees", "/api/v1/employees/*/assign-shift")
                     .hasAnyRole("HR_ADMIN", "SUPER_ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/v1/employees/me/profile")
@@ -82,7 +91,7 @@ public class SecurityConfig {
                     .hasAnyRole("HR_ADMIN", "FINANCE_ADMIN", "MANAGER", "SUPER_ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/employees/**")
                     .authenticated()
-                    
+
                 // Payroll & Payslip RBAC (FINANCE_ADMIN, HR_ADMIN, SUPER_ADMIN)
                 .requestMatchers(HttpMethod.PUT, "/api/v1/payroll/batches/*/approve", "/api/v1/payroll/batches/*/lock")
                     .hasAnyRole("FINANCE_ADMIN", "SUPER_ADMIN")

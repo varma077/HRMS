@@ -1,3 +1,4 @@
+
 package com.hrms.backend.controller;
 
 import java.util.Map;
@@ -28,5 +29,38 @@ public class NotificationController {
 
         String messageId = emailService.sendTemplatedEmail(toAddress, templateName, templateData);
         return ResponseEntity.ok("Email successfully triggered! SES Message ID: " + messageId);
+    }
+
+    @PostMapping("/test-email-mock")
+    public ResponseEntity<String> sendMockEmail(@RequestBody Map<String, String> payload) {
+
+        String recipient = payload.get("email");
+        String subject = payload.get("subject");
+        String message = payload.get("message");
+
+        if (recipient == null || recipient.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body("Email address is required");
+        }
+
+        if (subject == null || subject.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body("Subject is required");
+        }
+
+        if (message == null || message.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body("Message is required");
+        }
+
+        emailService.sendTemplatedEmail(
+                recipient,
+                subject,
+                message
+        );
+
+        return ResponseEntity.ok(
+                "Email notification mocked successfully"
+        );
     }
 }

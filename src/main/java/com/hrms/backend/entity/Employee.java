@@ -1,8 +1,11 @@
-
 package com.hrms.backend.entity;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.hrms.backend.audit.Audit;
+import com.hrms.backend.validation.ValidIndianMobile;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,9 +18,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Pattern;
 
 @Entity
 @Table(name = "employees")
@@ -38,7 +40,12 @@ public class Employee {
     @Column(name = "last_name", nullable = false)
     private String lastName;
 
+    // Email Validation
+    @Email(message = "Email must be a valid email address")
     private String email;
+
+    // Indian Mobile Number Validation
+    @ValidIndianMobile
     private String phone;
 
     @Column(name = "date_of_birth")
@@ -70,10 +77,21 @@ public class Employee {
     private String state;
 
     // Statutory & Bank Details
+
+    // PAN Validation
     @Column(name = "pan_number")
+    @Pattern(
+        regexp = "^$|^[A-Z]{5}[0-9]{4}[A-Z]$",
+        message = "PAN must be in the format ABCDE1234F"
+    )
     private String panNumber;
 
+    // UAN Validation
     @Column(name = "uan_number")
+    @Pattern(
+        regexp = "^$|^[0-9]{12}$",
+        message = "UAN must contain exactly 12 digits"
+    )
     private String uanNumber;
 
     @Column(name = "pf_number")
@@ -132,96 +150,235 @@ public class Employee {
         return firstName + " " + lastName;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public Long getId() {
+        return id;
+    }
 
-    public String getEmployeeCode() { return employeeCode; }
-    public void setEmployeeCode(String employeeCode) { this.employeeCode = employeeCode; }
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-    public String getFirstName() { return firstName; }
-    public void setFirstName(String firstName) { this.firstName = firstName; }
+    public String getEmployeeCode() {
+        return employeeCode;
+    }
 
-    public String getLastName() { return lastName; }
-    public void setLastName(String lastName) { this.lastName = lastName; }
+    public void setEmployeeCode(String employeeCode) {
+        this.employeeCode = employeeCode;
+    }
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    public String getFirstName() {
+        return firstName;
+    }
 
-    public String getPhone() { return phone; }
-    public void setPhone(String phone) { this.phone = phone; }
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
 
-    public LocalDate getDateOfBirth() { return dateOfBirth; }
-    public void setDateOfBirth(LocalDate dateOfBirth) { this.dateOfBirth = dateOfBirth; }
+    public String getLastName() {
+        return lastName;
+    }
 
-    public String getGender() { return gender; }
-    public void setGender(String gender) { this.gender = gender; }
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
 
-    public String getAddress() { return address; }
-    public void setAddress(String address) { this.address = address; }
+    public String getEmail() {
+        return email;
+    }
 
-    public String getEmergencyContactName() { return emergencyContactName; }
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public LocalDate getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public void setDateOfBirth(LocalDate dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
+    }
+
+    public String getGender() {
+        return gender;
+    }
+
+    public void setGender(String gender) {
+        this.gender = gender;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public String getEmergencyContactName() {
+        return emergencyContactName;
+    }
+
     public void setEmergencyContactName(String emergencyContactName) {
         this.emergencyContactName = emergencyContactName;
     }
 
-    public String getEmergencyContactPhone() { return emergencyContactPhone; }
+    public String getEmergencyContactPhone() {
+        return emergencyContactPhone;
+    }
+
     public void setEmergencyContactPhone(String emergencyContactPhone) {
         this.emergencyContactPhone = emergencyContactPhone;
     }
 
-    public String getDepartment() { return department; }
-    public void setDepartment(String department) { this.department = department; }
+    public String getDepartment() {
+        return department;
+    }
 
-    public String getDesignation() { return designation; }
-    public void setDesignation(String designation) { this.designation = designation; }
+    public void setDepartment(String department) {
+        this.department = department;
+    }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public String getDesignation() {
+        return designation;
+    }
 
-    public LocalDate getJoiningDate() { return joiningDate; }
-    public void setJoiningDate(LocalDate joiningDate) { this.joiningDate = joiningDate; }
+    public void setDesignation(String designation) {
+        this.designation = designation;
+    }
 
-    public String getEmploymentType() { return employmentType; }
-    public void setEmploymentType(String employmentType) { this.employmentType = employmentType; }
+    public String getStatus() {
+        return status;
+    }
 
-    public String getState() { return state; }
-    public void setState(String state) { this.state = state; }
+    public void setStatus(String status) {
+        this.status = status;
+    }
 
-    public String getPanNumber() { return panNumber; }
-    public void setPanNumber(String panNumber) { this.panNumber = panNumber; }
+    public LocalDate getJoiningDate() {
+        return joiningDate;
+    }
 
-    public String getUanNumber() { return uanNumber; }
-    public void setUanNumber(String uanNumber) { this.uanNumber = uanNumber; }
+    public void setJoiningDate(LocalDate joiningDate) {
+        this.joiningDate = joiningDate;
+    }
 
-    public String getPfNumber() { return pfNumber; }
-    public void setPfNumber(String pfNumber) { this.pfNumber = pfNumber; }
+    public String getEmploymentType() {
+        return employmentType;
+    }
 
-    public String getEsiNumber() { return esiNumber; }
-    public void setEsiNumber(String esiNumber) { this.esiNumber = esiNumber; }
+    public void setEmploymentType(String employmentType) {
+        this.employmentType = employmentType;
+    }
 
-    public String getBankName() { return bankName; }
-    public void setBankName(String bankName) { this.bankName = bankName; }
+    public String getState() {
+        return state;
+    }
 
-    public String getBankAccountNumber() { return bankAccountNumber; }
+    public void setState(String state) {
+        this.state = state;
+    }
+
+    public String getPanNumber() {
+        return panNumber;
+    }
+
+    public void setPanNumber(String panNumber) {
+        this.panNumber = panNumber;
+    }
+
+    public String getUanNumber() {
+        return uanNumber;
+    }
+
+    public void setUanNumber(String uanNumber) {
+        this.uanNumber = uanNumber;
+    }
+
+    public String getPfNumber() {
+        return pfNumber;
+    }
+
+    public void setPfNumber(String pfNumber) {
+        this.pfNumber = pfNumber;
+    }
+
+    public String getEsiNumber() {
+        return esiNumber;
+    }
+
+    public void setEsiNumber(String esiNumber) {
+        this.esiNumber = esiNumber;
+    }
+
+    public String getBankName() {
+        return bankName;
+    }
+
+    public void setBankName(String bankName) {
+        this.bankName = bankName;
+    }
+
+    public String getBankAccountNumber() {
+        return bankAccountNumber;
+    }
+
     public void setBankAccountNumber(String bankAccountNumber) {
         this.bankAccountNumber = bankAccountNumber;
     }
 
-    public String getIfscCode() { return ifscCode; }
-    public void setIfscCode(String ifscCode) { this.ifscCode = ifscCode; }
+    public String getIfscCode() {
+        return ifscCode;
+    }
 
-    public String getResumeS3Url() { return resumeS3Url; }
-    public void setResumeS3Url(String resumeS3Url) { this.resumeS3Url = resumeS3Url; }
+    public void setIfscCode(String ifscCode) {
+        this.ifscCode = ifscCode;
+    }
 
-    public Organization getOrganization() { return organization; }
-    public void setOrganization(Organization organization) { this.organization = organization; }
+    public String getResumeS3Url() {
+        return resumeS3Url;
+    }
 
-    public Shift getShift() { return shift; }
-    public void setShift(Shift shift) { this.shift = shift; }
+    public void setResumeS3Url(String resumeS3Url) {
+        this.resumeS3Url = resumeS3Url;
+    }
 
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public Organization getOrganization() {
+        return organization;
+    }
 
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public void setOrganization(Organization organization) {
+        this.organization = organization;
+    }
+
+    public Shift getShift() {
+        return shift;
+    }
+
+    public void setShift(Shift shift) {
+        this.shift = shift;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
 }
